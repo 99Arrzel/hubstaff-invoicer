@@ -21,11 +21,6 @@ def build(currency: str, include_timesheet: bool) -> InvoiceDoc:
     design_seconds = 63 * 3600 + 45 * 60  # 63.75h
     api_seconds = 31 * 3600 + 12 * 60  # 31.20h
 
-    design_amount = money.line_amount_minor(rate, design_seconds)
-    api_amount = money.line_amount_minor(rate, api_seconds)
-    subtotal = design_amount + api_amount
-    tax = money.to_minor(money.from_minor(subtotal, currency) * money.to_decimal("0.19"), currency)
-
     timesheet = []
     if include_timesheet:
         day = dt.date(2026, 2, 2)
@@ -45,6 +40,14 @@ def build(currency: str, include_timesheet: bool) -> InvoiceDoc:
                     seconds=(5 + (i % 2)) * 3600 + 15 * 60,
                 )
             )
+
+        design_seconds = sum(row.seconds for row in timesheet if row.project_label == "Platform redesign")
+        api_seconds = sum(row.seconds for row in timesheet if row.project_label == "API integration")
+
+    design_amount = money.line_amount_minor(rate, design_seconds)
+    api_amount = money.line_amount_minor(rate, api_seconds)
+    subtotal = design_amount + api_amount
+    tax = money.to_minor(money.from_minor(subtotal, currency) * money.to_decimal("0.19"), currency)
 
     return InvoiceDoc(
         number="INV-2026-0007",

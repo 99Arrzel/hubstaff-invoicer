@@ -5,6 +5,16 @@ automatically, at **09:00 UTC**. Replaces the manual monthly ritual.
 
 Built for one freelancer billing a handful of clients. Not a SaaS.
 
+## Invoice previews
+
+The first two pages come from the sample command below. The third shows a
+custom layout, not the default template. Its private fields were removed
+before fictional replacements were blurred. Select a preview to enlarge it.
+
+| Sample invoice | Attached timesheet | Redacted custom layout |
+| --- | --- | --- |
+| [![Sample invoice](examples/invoice.png)](examples/invoice.png) | [![Sample timesheet](examples/timesheet.png)](examples/timesheet.png) | [![Redacted custom invoice](examples/redacted-invoice.png)](examples/redacted-invoice.png) |
+
 ## What it does
 
 Once a month, per client:
@@ -134,8 +144,11 @@ Environment variables use the `INVOICER_` prefix and are read from `.env`:
 | `INVOICER_PUBLIC_BASE_URL` | derived | Used to build OAuth redirect URIs |
 | `INVOICER_DATA_DIR` / `INVOICER_OUT_DIR` | `data/` `out/` | Storage |
 
-Secrets are *not* read from the environment by default; they live in
-`data/secrets.db` so that a stray `env` dump cannot leak them.
+The **Connections** page saves the Hubstaff personal access token in the
+local SQLite file `data/secrets.db` under `hubstaff.token`. A rotated token
+replaces the previous value there. If no value is stored, the app checks the
+`INVOICER_HUBSTAFF_TOKEN` environment variable. Keep the database private;
+the token is not encrypted by the app.
 
 ### Mailbox options
 
