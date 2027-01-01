@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}Settings &middot; invoicer{% endblock %}
+{% block body %}
+
+<h1>Your details</h1>
+<p class="sub">These appear as the sender block on every invoice you generate.</p>
+
+<form method="post" action="/settings">
+  <div class="card">
+    <h3>Identity</h3>
+    <div class="row">
+      <div>
+        <label for="name">Name or business name</label>
+        <input type="text" id="name" name="name" value="{{ sender.name }}" required>
+      </div>
+      <div>
+        <label for="email">Email shown on the invoice</label>
+        <input type="email" id="email" name="email" value="{{ sender.email }}" required>
+      </div>
+      <div>
+        <label for="phone">Phone (optional)</label>
+        <input type="text" id="phone" name="phone" value="{{ sender.phone }}">
+      </div>
+    </div>
+
+    <label for="address">Address, one line per row</label>
+    <textarea id="address" name="address">{{ sender.lines|join('\n') }}</textarea>
+
+    <div class="row">
+      <div>
+        <label for="tax_id">Tax / VAT id (optional)</label>
+        <input type="text" id="tax_id" name="tax_id" value="{{ sender.tax_id }}">
+      </div>
+      <div>
+        <label for="reply_to">Reply-to address (optional)</label>
+        <input type="email" id="reply_to" name="reply_to" value="{{ sender.reply_to }}">
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Invoice defaults</h3>
+    <label for="payment_terms">Payment terms</label>
+    <input type="text" id="payment_terms" name="payment_terms" value="{{ sender.payment_terms }}">
+    <div class="muted small" style="margin-top:6px">
+      Use <code>{due}</code> to insert each invoice's due date, e.g.
+      <code>Net 30. Payment due by {due}.</code>
+    </div>
+
+    <label for="footer_note">Footer note (optional)</label>
+    <input type="text" id="footer_note" name="footer_note" value="{{ sender.footer_note }}">
+
+    <div class="check">
+      <input type="checkbox" id="include_timesheet" name="include_timesheet" {{ 'checked' if prefs.include_timesheet }}>
+      <label for="include_timesheet" style="margin:0">Attach a per-day timesheet page to each invoice</label>
+    </div>
+  </div>
+
+  <div class="actions">
+    <button class="primary" type="submit">Save</button>
+  </div>
+</form>
+
+{% endblock %}

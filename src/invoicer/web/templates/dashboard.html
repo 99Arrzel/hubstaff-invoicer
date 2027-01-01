@@ -1,0 +1,147 @@
+{% extends "base.html" %}
+{% block title %}Dashboard &middot; invoicer{% endblock %}
+{% block body %}
+
+<h1>Dashboard</h1>
+<p class="sub">
+  Automatic runs fire at {{ '%02d' % 9 }}:00 UTC.
+  {% if scheduler_running %}
+    Next: <strong>{{ next_run|stamp }}</strong>.
+  {% else %}
+    <strong class="muted">Scheduler is not running.</strong>
+  {% endif %}
+</p>
+
+{% for warning in warnings %}
+  <div class="banner warn">{{ warning }}</div>
+{% endfor %}
+
+<div class="card">
+  <h2>Clients</h2>
+  {% if rows %}
+  <table>
+    <thead>
+      <tr>
+        <th>Client</th>
+        <th>Current period</th>
+        <th>Next invoice</th>
+        <th>Auto</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+    {% for row in rows %}
+      <tr>
+        <td>
+          <a href="/clients/{{ row.client.id }}"><strong>{{ row.client.name }}</strong></a>
+          {% if not row.client.enabled %}<span class="pill draft">disabled</span>{% endif %}
+          <div class="muted small">{{ row.client.currency }} &middot; {{ row.client.period_kind|replace('_', '-') }}</div>
+        </td>
+        {% if row.error %}
+          <td colspan="3" class="muted small">{{ row.error }}</td>
+        {% else %}
+          <td>
+            {% if row.period %}
+              {{ row.period.label }}
+            {% else %}
+              <span class="muted">nothing outstanding</span>
+            {% endif %}
+          </td>
+          <td class="small">
+            {% if row.invoice %}
+              {% if row.invoice.status == 'sent' %}
+                <span class="pill sent">sent</span>
+                <a href="/invoices/{{ row.invoice.id }}">{{ row.invoice.number }}</a>
+              {% elif row.invoice.status == 'failed' %}
+                <span class="pill failed">failed</span>
+                <a href="/invoices/{{ row.invoice.id }}">{{ row.invoice.number }}</a>
+              {% else %}
+                <span class="pill draft">draft</span>
+                <a href="/invoices/{{ row.invoice.id }}">{{ row.invoice.number }}</a>
+              {% endif %}
+            {% elif row.period %}
+              {% if row.due %}<span class="pill due">due now</span>{% endif %}
+              {{ row.due_label }}
+            {% else %}
+              <span class="muted">&mdash;</span>
+            {% endif %}
+          </td>
+        {% endif %}
+        <td class="small">
+          {% if row.client.auto_send %}yes{% else %}<span class="muted">manual</span>{% endif %}
+        </td>
+        <td class="num">
+          <a class="btn" href="/clients/{{ row.client.id }}/preview">Preview</a>
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+    <div class="empty">No clients yet. <a href="/clients/new">Add your first client</a>.</div>
+  {% endif %}
+</div>
+
+<div class="grid">
+  <div class="card">
+    <h2>Connections</h2>
+    <dl class="kv">
+      <dt>Mailbox</dt>
+      <dd>
+        {% if connection.connected %}
+          <span class="pill sent">ready</span> {{ connection.label }}
+          {% if connection.account_email %}<div class="muted small">{{ connection.account_email }}</div>{% endif %}
+        {% else %}
+          <span class="pill failed">not connected</span>
+          <div class="muted small"><a href="/connections">Set up sending</a></div>
+        {% endif %}
+      </dd>
+      <dt>Hubstaff</dt>
+      <dd>
+        {% if hubstaff_ready %}
+          <span class="pill sent">token stored</span>
+        {% else %}
+          <span class="pill failed">no token</span>
+          <div class="muted small"><a href="/connections">Add a token</a></div>
+        {% endif %}
+      </dd>
+      <dt>Your details</dt>
+      <dd>
+        {% if sender.is_complete %}set{% else %}<a href="/settings">not set &mdash; required on every invoice</a>{% endif %}
+      </dd>
+    </dl>
+  </div>
+
+  <div class="card">
+    <h2>Recent invoices</h2>
+    {% if recent %}
+      <table>
+        <tbody>
+        {% for invoice in recent %}
+          <tr>
+            <td><a href="/invoices/{{ invoice.id }}">{{ invoice.number }}</a>
+              <div class="muted small">{{ invoice.client.name }}</div></td>
+            <td class="small">{{ invoice.period_start|day }} &ndash; {{ invoice.period_end|day }}</td>
+            <td class="num">{{ invoice.total_minor|money(invoice.currency) }}</td>
+            <td class="num"><span class="pill {{ invoice.status }}">{{ invoice.status }}</span></td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <div class="empty">Nothing generated yet.</div>
+    {% endif %}
+  </div>
+</div>
+
+{% if last_summary %}
+<div class="card">
+  <h2>Last automatic run</h2>
+  <ul class="small muted">
+    {% for note in last_summary %}<li>{{ note }}</li>{% endfor %}
+  </ul>
+  <a class="btn" href="/runs">Full run history</a>
+</div>
+{% endif %}
+
+{% endblock %}

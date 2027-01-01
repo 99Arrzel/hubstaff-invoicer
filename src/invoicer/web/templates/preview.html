@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}Preview &middot; {{ client.name }}{% endblock %}
+{% block body %}
+
+<h1>Preview &mdash; {{ client.name }}</h1>
+<p class="sub">
+  Period <strong>{{ period.label }}</strong> ({{ details|replace('_', '-') }}), would be issued
+  {{ due_label }}. Nothing is written until you generate.
+</p>
+
+{% if error %}
+  <div class="banner err">{{ error }}</div>
+{% endif %}
+
+{% if existing %}
+  <div class="banner warn">
+    An invoice already exists for this period:
+    <a href="/invoices/{{ existing.id }}">{{ existing.number }}</a>
+    ({{ existing.status }}). Generating again refreshes the draft; a sent invoice is never rewritten.
+  </div>
+{% endif %}
+
+{% if totals %}
+<div class="card">
+  <h2>Line items</h2>
+  <table>
+    <thead>
+      <tr><th>Description</th><th class="num">Qty</th><th class="num">Rate</th><th class="num">Amount</th></tr>
+    </thead>
+    <tbody>
+      {% for row in totals %}
+      <tr>
+        <td>
+          {{ row.project.invoice_label or row.project.hubstaff_project_name }}
+          <div class="muted small">{{ row.days|length }} day(s) tracked</div>
+        </td>
+        <td class="num">{{ row.seconds|hours }} h</td>
+        <td class="num">{{ row.project.rate_minor|money(client.currency) }}</td>
+        <td class="num">{{ row.amount_minor|money(client.currency) }}</td>
+      </tr>
+      {% endfor %}
+      <tr>
+        <td colspan="3" class="num muted">Subtotal</td>
+        <td class="num">{{ subtotal|money(client.currency) }}</td>
+      </tr>
+      {% if client.tax_rate_bp %}
+      <tr>
+        <td colspan="3" class="num muted">{{ client.tax_label }} {{ '%.2f'|format(client.tax_rate_bp / 100) }}%</td>
+        <td class="num">{{ tax|money(client.currency) }}</td>
+      </tr>
+      {% endif %}
+      <tr>
+        <td colspan="3" class="num"><strong>Total due</strong></td>
+        <td class="num"><strong>{{ total|money(client.currency) }}</strong></td>
+      </tr>
+    </tbody>
+  </table>
+  <p class="small muted" style="margin-top:12px">
+    {{ entries_count }} tracked block(s) read from Hubstaff for this period.
+  </p>
+</div>
+
+<form method="post" action="/clients/{{ client.id }}/generate">
+  <input type="hidden" name="start" value="{{ period.start.isoformat() }}">
+  <div class="actions">
+    <button class="primary" type="submit">Generate draft invoice</button>
+    <span class="small muted">Then review it and send, or let the schedule send it.</span>
+  </div>
+</form>
+
+{% elif not error %}
+  <div class="empty">
+    No tracked time on this client's Hubstaff projects for {{ period.label }}.
+    {% if not billable %}<div style="margin-top:8px">Hubstaff is not connected yet.</div>{% endif %}
+  </div>
+{% endif %}
+
+<div class="actions" style="margin-top:20px">
+  <a class="btn" href="/clients/{{ client.id }}">Back to client</a>
+</div>
+
+{% endblock %}

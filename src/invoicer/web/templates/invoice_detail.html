@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+{% block title %}{{ invoice.number }} &middot; invoicer{% endblock %}
+{% block body %}
+
+<h1>{{ invoice.number }} <span class="pill {{ invoice.status }}">{{ invoice.status }}</span></h1>
+<p class="sub">
+  {{ client.name }} &middot; {{ invoice.period_start|day }} &ndash; {{ invoice.period_end|day }} &middot;
+  {{ invoice.total_minor|money(invoice.currency) }} &middot; due {{ invoice.due_on|day }}
+</p>
+
+<div class="actions" style="margin-bottom:18px">
+  <a class="btn" href="/invoices/{{ invoice.id }}/pdf" target="_blank" rel="noreferrer">Open PDF</a>
+  <a class="btn" href="/invoices/{{ invoice.id }}/pdf?download=1">Download</a>
+
+  {% if invoice.status != 'sent' %}
+  <form method="post" action="/invoices/{{ invoice.id }}/send" style="display:inline">
+    <button class="primary" type="submit" {{ 'disabled' if not mail_ready }}>
+      Send now{{ ' (no mailbox connected)' if not mail_ready }}
+    </button>
+  </form>
+  {% endif %}
+
+  {% if invoice.status in ('failed', 'draft') %}
+  <form method="post" action="/invoices/{{ invoice.id }}/reopen" style="display:inline">
+    <button type="submit">Reopen as draft</button>
+  </form>
+  {% endif %}
+
+  {% if invoice.status != 'void' %}
+  <form method="post" action="/invoices/{{ invoice.id }}/void" style="display:inline"
+        onsubmit="return confirm('Mark {{ invoice.number }} void? The period can then be reissued.')">
+    <button class="danger" type="submit">Void</button>
+  </form>
+  {% endif %}
+</div>
+
+<div class="grid">
+  <div class="card">
+    <h2>Lines</h2>
+    <table>
+      <thead><tr><th>Description</th><th class="num">Qty</th><th class="num">Rate</th><th class="num">Amount</th></tr></thead>
+      <tbody>
+      {% for line in invoice.lines %}
+        <tr>
+          <td>{{ line.description }}
+            {% if line.detail %}<div class="muted small">{{ line.detail }}</div>{% endif %}
+          </td>
+          <td class="num">{{ line.quantity_seconds|hours }}</td>
+          <td class="num">{{ line.unit_rate_minor|money(invoice.currency) }}</td>
+          <td class="num">{{ line.amount_minor|money(invoice.currency) }}</td>
+        </tr>
+      {% endfor %}
+        <tr><td colspan="3" class="num muted">Subtotal</td><td class="num">{{ invoice.subtotal_minor|money(invoice.currency) }}</td></tr>
+        {% if invoice.tax_rate_bp %}
+        <tr><td colspan="3" class="num muted">{{ invoice.tax_label }} {{ '%.2f'|format(invoice.tax_rate_bp / 100) }}%</td>
+            <td class="num">{{ invoice.tax_minor|money(invoice.currency) }}</td></tr>
+        {% endif %}
+        <tr><td colspan="3" class="num"><strong>Total</strong></td>
+            <td class="num"><strong>{{ invoice.total_minor|money(invoice.currency) }}</strong></td></tr>
+      </tbody>
+    </table>
+    {% if invoice.total_seconds %}
+      <p class="small muted" style="margin-top:10px">{{ invoice.total_seconds|hm }} tracked in total.</p>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <h2>Delivery</h2>
+    {% if invoice.send_events %}
+      <table>
+        <tbody>
+        {% for event in invoice.send_events %}
+          <tr>
+            <td>
+              <span class="pill {{ 'sent' if event.status == 'sent' else 'failed' }}">{{ event.status }}</span>
+              <div class="small muted">{{ event.created_at|stamp }} &middot; {{ event.provider }} &middot; {{ event.trigger }}</div>
+              <div class="small">to {{ event.to_emails|join(', ') }}</div>
+              {% if event.error %}<div class="small" style="color:#991b1b">{{ event.error }}</div>{% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p class="muted">Not sent yet.</p>
+    {% endif %}
+    {% if not mail_ready %}
+      <div class="banner warn" style="margin-top:12px">No mailbox is connected.
+        <a href="/connections">Set one up</a> to send.</div>
+    {% endif %}
+  </div>
+</div>
+
+{% if invoice.notes %}
+<div class="card"><h2>Notes on the invoice</h2><p>{{ invoice.notes }}</p></div>
+{% endif %}
+
+{% if invoice.work_logs %}
+<div class="card">
+  <h2>Timesheet</h2>
+  <table>
+    <thead><tr><th>Day</th><th>Project</th><th class="num">Hours</th></tr></thead>
+    <tbody>
+    {% for log in invoice.work_logs|sort(attribute='day') %}
+      <tr>
+        <td class="small">{{ log.day|day }}</td>
+        <td class="small muted">project {{ log.hubstaff_project_id }}</td>
+        <td class="num">{{ log.seconds|hours }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+<div class="actions">
+  <a class="btn" href="/invoices">All invoices</a>
+  <a class="btn" href="/clients/{{ client.id }}">{{ client.name }}</a>
+</div>
+
+{% endblock %}

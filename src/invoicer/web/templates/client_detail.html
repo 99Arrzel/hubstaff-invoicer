@@ -1,0 +1,149 @@
+{% extends "base.html" %}
+{% block title %}{{ client.name }} &middot; invoicer{% endblock %}
+{% block body %}
+
+<h1>{{ client.name }}</h1>
+<p class="sub">
+  {{ client.currency }} &middot; {{ client.period_kind|replace('_', '-') }} &middot;
+  next invoice for <strong>{{ period.label }}</strong> on {{ due_label }}
+  {% if client.auto_send %}<span class="pill due">automatic</span>{% else %}<span class="pill draft">manual only</span>{% endif %}
+</p>
+
+<div class="actions" style="margin-bottom:18px">
+  <a class="btn primary" href="/clients/{{ client.id }}/preview">Preview {{ period.label }}</a>
+  <a class="btn" href="/invoices?client={{ client.slug }}">Invoices</a>
+</div>
+
+<div class="card">
+  <h2>Hubstaff projects and rates</h2>
+  {% if projects %}
+  <table>
+    <thead>
+      <tr>
+        <th>Project</th>
+        <th>Label on invoice</th>
+        <th>Rate</th>
+        <th>Unit</th>
+        <th>Billable only</th>
+        <th>Active</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+    {% for project in projects %}
+      <tr>
+        <td>
+          <strong>{{ project.hubstaff_project_name }}</strong>
+          <div class="muted small">org {{ project.hubstaff_org_id }} &middot; project {{ project.hubstaff_project_id }}</div>
+        </td>
+        <td><input type="text" form="proj{{ project.id }}" name="invoice_label"
+                   value="{{ project.invoice_label }}" placeholder="{{ project.hubstaff_project_name }}"></td>
+        <td><input type="text" form="proj{{ project.id }}" name="rate"
+                   value="{{ '%.2f'|format(project.rate_minor / 100) }}" style="width:100px"></td>
+        <td>
+          <select form="proj{{ project.id }}" name="rate_unit">
+            {% for key, label in rate_units.items() %}
+              <option value="{{ key }}" {{ 'selected' if project.rate_unit == key }}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </td>
+        <td class="num"><input type="checkbox" form="proj{{ project.id }}" name="billable_only" {{ 'checked' if project.billable_only }}></td>
+        <td class="num"><input type="checkbox" form="proj{{ project.id }}" name="enabled" {{ 'checked' if project.enabled }}></td>
+        <td class="num">
+          <button form="proj{{ project.id }}" type="submit">Save</button>
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+    <div class="empty">No projects yet. Add one below.</div>
+  {% endif %}
+
+  {% for project in projects %}
+    <form id="proj{{ project.id }}" method="post"
+          action="/clients/{{ client.id }}/projects/{{ project.id }}"></form>
+  {% endfor %}
+
+  <h3 style="margin-top:22px">Add a project</h3>
+  {% if not billable %}
+    <p class="small muted">Connect Hubstaff first to choose from your projects.</p>
+  {% elif hubstaff_error %}
+    <div class="banner err">{{ hubstaff_error }}</div>
+  {% elif available %}
+    <form method="post" action="/clients/{{ client.id }}/projects">
+      <div class="row">
+        <div>
+          <label for="hubstaff_project">Hubstaff project</label>
+          <select id="hubstaff_project" name="hubstaff_project" required>
+            <option value="">&mdash; choose &mdash;</option>
+            {% for project in available %}
+              <option value="{{ project.organization_id }}:{{ project.id }}">{{ project.label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <label for="new_rate">Rate</label>
+          <input type="text" id="new_rate" name="rate" placeholder="85.00">
+        </div>
+        <div>
+          <label for="new_rate_unit">Unit</label>
+          <select id="new_rate_unit" name="rate_unit">
+            {% for key, label in rate_units.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}
+          </select>
+        </div>
+      </div>
+      <label for="new_label">Label on the invoice (optional)</label>
+      <input type="text" id="new_label" name="invoice_label">
+      <div class="check">
+        <input type="checkbox" id="new_billable" name="billable_only">
+        <label for="new_billable" style="margin:0">Only bill time marked billable in Hubstaff</label>
+      </div>
+      <div class="actions"><button class="primary" type="submit">Add project</button></div>
+    </form>
+  {% else %}
+    <p class="small muted">Every active Hubstaff project is already on this client.</p>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2>Invoices</h2>
+  {% if invoices %}
+  <table>
+    <thead>
+      <tr><th>Number</th><th>Period</th><th>Issued</th><th>Total</th><th>Status</th><th></th></tr>
+    </thead>
+    <tbody>
+    {% for invoice in invoices %}
+      <tr>
+        <td><a href="/invoices/{{ invoice.id }}">{{ invoice.number }}</a></td>
+        <td class="small">{{ invoice.period_start|day }} &ndash; {{ invoice.period_end|day }}</td>
+        <td class="small">{{ invoice.issued_on|day }}</td>
+        <td class="num">{{ invoice.total_minor|money(invoice.currency) }}</td>
+        <td><span class="pill {{ invoice.status }}">{{ invoice.status }}</span></td>
+        <td class="num"><a class="btn" href="/invoices/{{ invoice.id }}/pdf">PDF</a></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+    <div class="empty">Nothing generated for this client yet.</div>
+  {% endif %}
+</div>
+
+<h2 style="margin-top:26px">Client settings</h2>
+<form method="post" action="/clients/{{ client.id }}">
+  {% include "_client_fields.html" %}
+  <div class="actions">
+    <button class="primary" type="submit">Save</button>
+  </div>
+</form>
+
+<form method="post" action="/clients/{{ client.id }}/delete"
+      onsubmit="return confirm('Delete {{ client.name }} and its drafts? Invoices that were already sent block deletion.')">
+  <div class="actions">
+    <button class="danger" type="submit">Delete client</button>
+  </div>
+</form>
+
+{% endblock %}

@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Clients &middot; invoicer{% endblock %}
+{% block body %}
+
+<h1>Clients</h1>
+<p class="sub">Each client has one or more Hubstaff projects, a rate, and a billing period.</p>
+
+<div class="actions" style="margin-bottom:18px">
+  <a class="btn primary" href="/clients/new">Add a client</a>
+</div>
+
+{% if clients %}
+<table class="card">
+  <thead>
+    <tr>
+      <th>Name</th>
+      <th>Currency</th>
+      <th>Period</th>
+      <th>Projects</th>
+      <th>Invoices</th>
+      <th>Automatic</th>
+      <th></th>
+    </tr>
+  </thead>
+  <tbody>
+  {% for client in clients %}
+    <tr>
+      <td>
+        <a href="/clients/{{ client.id }}"><strong>{{ client.name }}</strong></a>
+        {% if not client.enabled %}<span class="pill draft">disabled</span>{% endif %}
+        <div class="muted small">{{ client.to_emails|join(', ') or 'no billing address' }}</div>
+      </td>
+      <td>{{ client.currency }}</td>
+      <td class="small">{{ client.period_kind|replace('_', '-') }}</td>
+      <td class="num">{{ client.projects|length }}</td>
+      <td class="num">{{ counts[client.id] }}</td>
+      <td class="small">
+        {% if client.auto_send and client.enabled %}
+          {{ '%02d' % client.send_hour_utc }}:{{ '%02d' % client.send_minute_utc }} UTC
+        {% else %}
+          <span class="muted">manual</span>
+        {% endif %}
+      </td>
+      <td class="num">
+        <a class="btn" href="/clients/{{ client.id }}/preview">Preview</a>
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+  <div class="empty">No clients yet.</div>
+{% endif %}
+
+{% endblock %}

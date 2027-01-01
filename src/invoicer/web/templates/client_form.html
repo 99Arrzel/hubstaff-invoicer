@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}New client &middot; invoicer{% endblock %}
+{% block body %}
+
+<h1>Add a client</h1>
+<p class="sub">Set the billing schedule now; add the Hubstaff project and rate on the next screen.</p>
+
+<form method="post" action="/clients">
+  {% include "_client_fields.html" %}
+  <div class="actions">
+    <button class="primary" type="submit">Create client</button>
+    <a class="btn" href="/clients">Cancel</a>
+  </div>
+</form>
+
+{% endblock %}

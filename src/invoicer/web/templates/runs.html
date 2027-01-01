@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Runs &middot; invoicer{% endblock %}
+{% block body %}
+
+<h1>Automatic runs</h1>
+<p class="sub">
+  {% if scheduler_running %}
+    Scheduler is running. Next 09:00 UTC tick: <strong>{{ next_run|stamp }}</strong>.
+  {% else %}
+    <span class="pill failed">scheduler stopped</span> &mdash; nothing will send automatically.
+  {% endif %}
+</p>
+
+<form method="post" action="/run-now">
+  <div class="actions" style="margin-bottom:18px">
+    <button class="primary" type="submit">Run now</button>
+    <span class="small muted">Safe to press any time: only periods that are due and unsent go out.</span>
+  </div>
+</form>
+
+{% if last_summary %}
+<div class="card">
+  <h2>Last result</h2>
+  <ul class="small">
+    {% for note in last_summary %}<li>{{ note }}</li>{% endfor %}
+  </ul>
+</div>
+{% endif %}
+
+{% if runs %}
+<h2>History</h2>
+<p class="small muted" style="margin-bottom:8px">
+  Recorded when a run sends something or fails, and at every 09:00 UTC tick.
+  The frequent catch-up passes are omitted when they find nothing to do.
+</p>
+<table class="card">
+  <thead><tr><th>Started</th><th>Finished</th><th>Status</th><th>Detail</th></tr></thead>
+  <tbody>
+  {% for run in runs %}
+    <tr>
+      <td class="small">{{ run.started_at|stamp }}</td>
+      <td class="small muted">{{ run.finished_at|stamp }}</td>
+      <td><span class="pill {{ 'sent' if run.status == 'ok' else ('failed' if run.status == 'error' else 'draft') }}">{{ run.status }}</span></td>
+      <td class="small muted">{{ run.detail }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+  <div class="empty">No runs recorded yet. The first tick happens shortly after startup.</div>
+{% endif %}
+
+{% endblock %}

@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}invoicer{% endblock %}</title>
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="/">invoicer</a>
+  <nav>
+    <a href="/" class="{{ 'on' if active == 'dashboard' }}">Dashboard</a>
+    <a href="/clients" class="{{ 'on' if active == 'clients' }}">Clients</a>
+    <a href="/invoices" class="{{ 'on' if active == 'invoices' }}">Invoices</a>
+    <a href="/runs" class="{{ 'on' if active == 'runs' }}">Runs</a>
+    <a href="/connections" class="{{ 'on' if active == 'connections' }}">Connections</a>
+    <a href="/settings" class="{{ 'on' if active == 'settings' }}">Settings</a>
+  </nav>
+</header>
+
+<main>
+  {% set ok = request.query_params.get('ok') %}
+  {% set err = request.query_params.get('err') %}
+  {% if ok %}<div class="banner ok">{{ ok }}</div>{% endif %}
+  {% if err %}<div class="banner err">{{ err }}</div>{% endif %}
+
+  {% block body %}{% endblock %}
+
+  <footer class="foot">
+    Times and periods are UTC. Ledger: <code>data/invoicer.db</code> (local) &middot;
+    credentials: <code>data/secrets.db</code> (never committed).
+  </footer>
+</main>
+</body>
+</html>

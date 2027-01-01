@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}Invoices &middot; invoicer{% endblock %}
+{% block body %}
+
+<h1>Invoices</h1>
+<p class="sub">Every invoice ever generated, newest period first. This is the local ledger.</p>
+
+<form method="get" action="/invoices">
+  <div class="row">
+    <div>
+      <label for="client">Client</label>
+      <select id="client" name="client" onchange="this.form.submit()">
+        <option value="">All clients</option>
+        {% for option in clients %}
+          <option value="{{ option.slug }}" {{ 'selected' if filter_client == option.slug }}>{{ option.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label for="status">Status</label>
+      <select id="status" name="status" onchange="this.form.submit()">
+        <option value="">Any status</option>
+        {% for key, label in status_labels.items() %}
+          <option value="{{ key }}" {{ 'selected' if filter_status == key }}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+  </div>
+</form>
+
+{% if totals %}
+  <div class="card" style="margin-top:18px">
+    <h3>Totals in view</h3>
+    <dl class="kv">
+      {% for currency, sums in totals.items() %}
+        <dt>{{ currency }}</dt>
+        <dd>{{ sums.sent|money(currency) }} sent of {{ sums.billed|money(currency) }} billed</dd>
+      {% endfor %}
+    </dl>
+  </div>
+{% endif %}
+
+{% if invoices %}
+<table class="card">
+  <thead>
+    <tr><th>Number</th><th>Client</th><th>Period</th><th>Total</th><th>Status</th><th>Sent</th><th></th></tr>
+  </thead>
+  <tbody>
+  {% for invoice in invoices %}
+    <tr>
+      <td><a href="/invoices/{{ invoice.id }}"><strong>{{ invoice.number }}</strong></a></td>
+      <td>{{ invoice.client.name }}</td>
+      <td class="small">{{ invoice.period_start|day }} &ndash; {{ invoice.period_end|day }}</td>
+      <td class="num">{{ invoice.total_minor|money(invoice.currency) }}</td>
+      <td><span class="pill {{ invoice.status }}">{{ invoice.status }}</span></td>
+      <td class="small muted">{{ invoice.sent_at|stamp }}</td>
+      <td class="num"><a class="btn" href="/invoices/{{ invoice.id }}/pdf">PDF</a></td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+  <div class="empty">No invoices match.</div>
+{% endif %}
+
+{% endblock %}

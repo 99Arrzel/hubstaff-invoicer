@@ -1,0 +1,211 @@
+{% extends "base.html" %}
+{% block title %}Connections &middot; invoicer{% endblock %}
+{% block body %}
+
+<h1>Connections</h1>
+<p class="sub">Who sends the invoices, and where the hours come from. Credentials are stored in
+  <code>data/secrets.db</code>, which is never committed.</p>
+
+<div class="card">
+  <h2>Sending mailbox</h2>
+  <dl class="kv">
+    <dt>Active</dt>
+    <dd>
+      {% if state.connected %}
+        <span class="pill sent">connected</span> {{ state.label }}
+        {% if state.account_email %}<span class="muted">&middot; {{ state.account_email }}</span>{% endif %}
+      {% else %}
+        <span class="pill failed">not connected</span>
+      {% endif %}
+    </dd>
+  </dl>
+
+  <form method="post" action="/connections/provider">
+    <label for="provider">Send invoices using</label>
+    <select id="provider" name="provider">
+      <option value="">&mdash; choose &mdash;</option>
+      {% for key, label in providers.items() %}
+        <option value="{{ key }}" {{ 'selected' if state.provider == key }}>{{ label }}</option>
+      {% endfor %}
+    </select>
+    <div class="actions"><button type="submit">Use this provider</button></div>
+  </form>
+</div>
+
+<div class="card">
+  <h2>Microsoft Outlook (recommended for live.com)</h2>
+  <p class="small muted">One-time app registration in the Microsoft Entra admin center. This is the
+    only way to send from a personal Outlook address without an app password, because
+    Microsoft retired basic authentication for personal accounts.</p>
+
+  <ol class="small">
+    <li>Sign in at <a href="https://entra.microsoft.com" target="_blank" rel="noreferrer">entra.microsoft.com</a>
+      &rarr; <strong>App registrations</strong> &rarr; <strong>New registration</strong>.</li>
+    <li>Supported account types: <strong>Personal Microsoft accounts only</strong>.</li>
+    <li>After creating it, go to <strong>Authentication</strong> &rarr; <strong>Add a platform</strong>
+      &rarr; <strong>Mobile and desktop applications</strong>, and add this exact redirect URI:
+      <div class="mono" style="margin:6px 0"><code>{{ redirect_uris.graph }}</code></div>
+      Your port may differ &mdash; copy the value shown here.
+      <span class="muted">(Microsoft ignores the port for <code>localhost</code>, so this keeps working if the port changes.)</span>
+    </li>
+    <li>Under <strong>Advanced settings</strong>, set <strong>Allow public client flows</strong> to
+      <strong>Yes</strong>. No client secret is used or wanted.</li>
+    <li>Go to <strong>API permissions</strong> &rarr; <strong>Add a permission</strong> &rarr;
+      <strong>Microsoft Graph</strong> &rarr; <strong>Delegated permissions</strong>, and add
+      <code>Mail.Send</code> and <code>User.Read</code>.</li>
+    <li>Copy the <strong>Application (client) ID</strong> from the overview page into the box below.</li>
+  </ol>
+
+  <form method="post" action="/connections/oauth">
+    <input type="hidden" name="provider" value="graph">
+    <label for="ms_client_id">Application (client) id</label>
+    <input type="text" id="ms_client_id" name="client_id" autocomplete="off"
+           value="" placeholder="00000000-0000-0000-0000-000000000000">
+    {% if ms_client %}<div class="small muted" style="margin-top:4px">A client id is already stored ({{ ms_client[1] }}). Leave blank to keep it.</div>{% endif %}
+    <div class="actions">
+      <button class="primary" type="submit">Save and sign in</button>
+      <span class="small muted">Signs you in as your live.com account and stores a refresh token.</span>
+    </div>
+  </form>
+
+  {% if state.provider == 'graph' and state.connected %}
+  <form method="post" action="/connections/disconnect" style="margin-top:10px">
+    <input type="hidden" name="provider" value="graph">
+    <button class="danger" type="submit">Disconnect Microsoft</button>
+  </form>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2>Google Gmail</h2>
+  <p class="small muted">Create an OAuth client of type <strong>Desktop app</strong> in the
+    Google Cloud console, then paste its client id. Google requires the loopback IP form of the
+    callback, so register:</p>
+  <div class="mono" style="margin:6px 0"><code>{{ redirect_uris.gmail }}</code></div>
+  <p class="small muted">Note: while a Google app is left in <strong>Testing</strong> publishing
+    status, its refresh tokens expire after 7 days.</p>
+
+  <form method="post" action="/connections/oauth">
+    <input type="hidden" name="provider" value="gmail">
+    <div class="row">
+      <div>
+        <label for="g_client_id">Client id</label>
+        <input type="text" id="g_client_id" name="client_id" autocomplete="off">
+      </div>
+      <div>
+        <label for="g_client_secret">Client secret (optional for Desktop clients)</label>
+        <input type="password" id="g_client_secret" name="client_secret" autocomplete="off">
+      </div>
+    </div>
+    <div class="actions">
+      <button class="primary" type="submit">Save and sign in</button>
+      {% if google_client %}<span class="small muted">A client id is already stored.</span>{% endif %}
+    </div>
+  </form>
+
+  {% if state.provider == 'gmail' and state.connected %}
+  <form method="post" action="/connections/disconnect" style="margin-top:10px">
+    <input type="hidden" name="provider" value="gmail">
+    <button class="danger" type="submit">Disconnect Google</button>
+  </form>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2>SMTP fallback</h2>
+  <p class="small muted">Any provider that still accepts a username and password. Note that
+    Microsoft personal accounts no longer do.</p>
+  <form method="post" action="/connections/smtp">
+    <div class="row">
+      <div>
+        <label for="smtp_host">Host</label>
+        <input type="text" id="smtp_host" name="host" value="" placeholder="smtp.example.com">
+      </div>
+      <div>
+        <label for="smtp_port">Port</label>
+        <input type="text" id="smtp_port" name="port" value="{{ smtp_port }}">
+      </div>
+      <div>
+        <label for="smtp_security">Security</label>
+        <select id="smtp_security" name="security">
+          <option value="" {{ 'selected' if not smtp_security }}>Automatic</option>
+          <option value="starttls" {{ 'selected' if smtp_security == 'starttls' }}>STARTTLS (587)</option>
+          <option value="ssl" {{ 'selected' if smtp_security == 'ssl' }}>Implicit TLS (465)</option>
+          <option value="none" {{ 'selected' if smtp_security == 'none' }}>None (local relay only)</option>
+        </select>
+      </div>
+      <div>
+        <label for="smtp_username">Username</label>
+        <input type="text" id="smtp_username" name="username" value="{{ smtp_username }}" autocomplete="off">
+      </div>
+      <div>
+        <label for="smtp_password">Password</label>
+        <input type="password" id="smtp_password" name="password" autocomplete="off" placeholder="{{ 'unchanged' if smtp_host[0] }}">
+      </div>
+    </div>
+    <label for="smtp_from">From address</label>
+    <input type="text" id="smtp_from" name="from_email" value="{{ smtp_from }}">
+    <div class="actions"><button type="submit">Save SMTP</button></div>
+  </form>
+</div>
+
+<form method="post" action="/connections/test">
+  <div class="actions">
+    <button type="submit">Test the active mailbox</button>
+    <span class="small muted">Connects and authenticates without sending anything.</span>
+  </div>
+</form>
+
+<div class="card" style="margin-top:18px">
+  <h2>Hubstaff</h2>
+  <dl class="kv">
+    <dt>Status</dt>
+    <dd>
+      {% if hubstaff_status[0] or hubstaff_org_status[0] %}
+        <span class="pill sent">token stored</span>
+        <span class="muted small">({{ hubstaff_status[1] or hubstaff_org_status[1] }})</span>
+      {% else %}
+        <span class="pill failed">no token</span>
+      {% endif %}
+    </dd>
+  </dl>
+
+  <p class="small muted">
+    Create a token at
+    <a href="https://developer.hubstaff.com/account/personal-access-tokens" target="_blank" rel="noreferrer">developer.hubstaff.com &rarr; Account &rarr; Personal access tokens</a>
+    with the <code>hubstaff:read</code> scope. Hubstaff treats it as a refresh token: this app
+    exchanges it for a short-lived access token automatically and stores any replacement it returns.
+  </p>
+
+  <form method="post" action="/connections/hubstaff">
+    <label for="hubstaff_mode">Token type</label>
+    <select id="hubstaff_mode" name="mode">
+      <option value="pat" {{ 'selected' if hubstaff_mode == 'pat' }}>Personal access token (recommended)</option>
+      <option value="org_token" {{ 'selected' if hubstaff_mode == 'org_token' }}>Organisation access token (hsoat_&hellip;)</option>
+    </select>
+
+    <label for="pat">Personal access token</label>
+    <input type="password" id="pat" name="pat" autocomplete="off"
+           placeholder="{{ 'stored &mdash; leave blank to keep' if hubstaff_status[0] else 'paste the token' }}">
+
+    <label for="org_token">Organisation access token</label>
+    <input type="password" id="org_token" name="org_token" autocomplete="off"
+           placeholder="{{ 'stored &mdash; leave blank to keep' if hubstaff_org_status[0] else 'hsoat_... (optional)' }}">
+
+    <label for="time_zone">Time zone for daily grouping</label>
+    <input type="text" id="time_zone" name="time_zone" value="{{ hubstaff_time_zone }}">
+    <div class="small muted" style="margin-top:4px">Leave as <code>UTC</code> so tracked days line up
+      exactly with the billing periods, which are UTC.</div>
+
+    <div class="actions">
+      <button class="primary" type="submit">Save and verify</button>
+      <span class="small muted">Reads your organisations and projects to confirm the token works.</span>
+    </div>
+  </form>
+
+  <form method="post" action="/connections/hubstaff/forget" style="margin-top:10px">
+    <button class="danger" type="submit">Remove Hubstaff token</button>
+  </form>
+</div>
+
+{% endblock %}

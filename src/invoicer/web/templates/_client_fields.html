@@ -1,0 +1,126 @@
+{# Shared client form fields. Expects `client` (may be None) and `period_kinds`. #}
+<div class="card">
+  <h3>The client</h3>
+  <div class="row">
+    <div>
+      <label for="name">Client name</label>
+      <input type="text" id="name" name="name" value="{{ client.name if client else '' }}" required>
+    </div>
+    <div>
+      <label for="slug">Short name for file paths</label>
+      <input type="text" id="slug" name="slug" value="{{ client.slug if client else '' }}"
+             placeholder="derived from the name if left blank">
+    </div>
+  </div>
+
+  <label for="attention">Attention / contact line (optional)</label>
+  <input type="text" id="attention" name="attention" value="{{ client.attention if client else '' }}"
+         placeholder="Attn: Priya Raman, Accounts Payable">
+
+  <label for="address">Billing address, one line per row</label>
+  <textarea id="address" name="address">{{ (client.address_lines|join('\n')) if client else '' }}</textarea>
+
+  <div class="row">
+    <div>
+      <label for="to_emails">Invoice goes to</label>
+      <input type="text" id="to_emails" name="to_emails"
+             value="{{ (client.to_emails|join(', ')) if client else '' }}"
+             placeholder="ap@client.example, second@client.example">
+    </div>
+    <div>
+      <label for="cc_emails">Cc (optional)</label>
+      <input type="text" id="cc_emails" name="cc_emails"
+             value="{{ (client.cc_emails|join(', ')) if client else '' }}">
+    </div>
+    <div>
+      <label for="bcc_emails">Bcc (optional)</label>
+      <input type="text" id="bcc_emails" name="bcc_emails"
+             value="{{ (client.bcc_emails|join(', ')) if client else '' }}">
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h3>Billing</h3>
+  <div class="row">
+    <div>
+      <label for="currency">Currency</label>
+      <input type="text" id="currency" name="currency" maxlength="3"
+             value="{{ client.currency if client else 'USD' }}">
+    </div>
+    <div>
+      <label for="invoice_prefix">Invoice number prefix</label>
+      <input type="text" id="invoice_prefix" name="invoice_prefix"
+             value="{{ client.invoice_prefix if client else 'INV' }}">
+    </div>
+    <div>
+      <label for="payment_terms_days">Payment terms (days)</label>
+      <input type="number" id="payment_terms_days" name="payment_terms_days" min="0"
+             value="{{ client.payment_terms_days if client else 30 }}">
+    </div>
+    <div>
+      <label for="billing_start">Bill from</label>
+      <input type="date" id="billing_start" name="billing_start"
+             value="{{ client.billing_start.isoformat() if client and client.billing_start else '' }}">
+      <div class="small muted" style="margin-top:4px">No period ending before this is ever billed.</div>
+    </div>
+  </div>
+
+  <div class="row">
+    <div>
+      <label for="tax_rate">Tax rate %</label>
+      <input type="text" id="tax_rate" name="tax_rate"
+             value="{{ '%.2f'|format(client.tax_rate_bp / 100) if client else '0' }}">
+    </div>
+    <div>
+      <label for="tax_label">Tax label</label>
+      <input type="text" id="tax_label" name="tax_label"
+             value="{{ client.tax_label if client else 'VAT' }}" placeholder="VAT, IVA, GST">
+    </div>
+  </div>
+
+  <label for="default_notes">Notes printed on every invoice (optional)</label>
+  <input type="text" id="default_notes" name="default_notes"
+         value="{{ client.default_notes if client else '' }}">
+</div>
+
+<div class="card">
+  <h3>Schedule</h3>
+  <div class="row">
+    <div>
+      <label for="period_kind">Billing period</label>
+      <select id="period_kind" name="period_kind">
+        {% for kind in period_kinds %}
+          <option value="{{ kind }}" {{ 'selected' if client and client.period_kind == kind }}>{{ kind|replace('_', '-') }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label for="send_offset_days">Days after the period ends</label>
+      <input type="number" id="send_offset_days" name="send_offset_days" min="1"
+             value="{{ client.send_offset_days if client else 1 }}">
+      <div class="small muted" style="margin-top:4px">1 means a month ending 28 Feb is billed 1 Mar.</div>
+    </div>
+    <div>
+      <label for="send_hour_utc">Send hour (UTC)</label>
+      <input type="number" id="send_hour_utc" name="send_hour_utc" min="0" max="23"
+             value="{{ client.send_hour_utc if client else 9 }}">
+    </div>
+    <div>
+      <label for="send_minute_utc">Send minute</label>
+      <input type="number" id="send_minute_utc" name="send_minute_utc" min="0" max="59"
+             value="{{ client.send_minute_utc if client else 0 }}">
+    </div>
+  </div>
+
+  <div class="check">
+    <input type="checkbox" id="auto_send" name="auto_send"
+           {{ 'checked' if client and client.auto_send }}>
+    <label for="auto_send" style="margin:0">Send automatically when the period closes</label>
+  </div>
+  <div class="check">
+    <input type="checkbox" id="enabled" name="enabled"
+           {{ 'checked' if not client or client.enabled }}>
+    <label for="enabled" style="margin:0">Active</label>
+  </div>
+</div>
